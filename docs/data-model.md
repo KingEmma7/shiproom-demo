@@ -1,141 +1,106 @@
-# ShipRoom Accra — Data Model (v1)
+# ShipRoom Accra — Data Model
 
-**Five tables.** No separate shipped log, no builder/project split — one row per person on the board.
+**Applied** to Supabase project **Cursor Ghana Build OS** (`gbcfodjjmzvrfsmfksal`).
 
-Keep this doc in sync with `supabase/migrations/`.
-
-## Enums
-
-### `user_role` (`profiles.role`)
-
-`builder` | `mentor` | `organizer`
-
-- **Visitors** are unauthenticated readers — not stored as a role.
-- New signups default to `builder`. Organizers promote mentors/organizers in Supabase.
-
-### `board_status` (`entries.status`)
-
-`building` | `needs_help` | `demo_ready` | `shipped`
-
-Column on the board = filter by `status`. Shipped feed = `WHERE status = 'shipped' ORDER BY shipped_at DESC`.
+Migrations:
+- `supabase/migrations/20260530180000_shiproom_persistence_v1.sql`
+- `supabase/migrations/20260530180100_shiproom_rpc_hardening.sql`
 
 ## Tables
-
-### `events`
-
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | uuid PK | `gen_random_uuid()` |
-| `slug` | text UNIQUE | `accra-2026-05` — env `NEXT_PUBLIC_EVENT_SLUG` must match |
-| `name` | text | “Cursor Build Night Accra” |
-| `is_live` | boolean | Public read/write gate for board |
-| `starts_at` | timestamptz | |
-| `ends_at` | timestamptz nullable | |
-| `created_at` | timestamptz | default now() |
 
 ### `profiles`
 
 | Column | Type | Notes |
 |--------|------|-------|
-| `id` | uuid PK | FK `auth.users.id` ON DELETE CASCADE |
-| `display_name` | text | Synced from check-in if empty |
-| `role` | user_role | default `builder` |
+| `id` | uuid PK | FK `auth.users.id` |
+| `full_name` | text | From signup metadata |
+| `role` | `user_role` | `visitor` \| `builder` \| `mentor` \| `organizer` |
+| `mentor_is_available` | boolean | Mentor strip |
 | `created_at` | timestamptz | |
 
-Trigger: on `auth.users` insert → create `profiles` row (migration).
+**Signup roles (live demo UI):** `builder`, `mentor`, `organizer` via `auth.signUp` metadata.  
+**Trigger:** `handle_new_user` maps metadata → `profiles.role` (migration `demo_organizer_signup`).  
+**Production hardening:** remove `organizer` from signup and assign organizers in SQL only.
 
-### `entries` (the board row)
+### `projects`
 
-One check-in = one row. Identity + project + status together.
+| Column | Type |
+|--------|------|
+| `id` | uuid PK |
+| `owner_profile_id` | uuid → profiles |
+| `team_name` | text |
+| `project_name` | text |
+| `description` | text |
+| `track` | text (default `General`) |
+| `stage` | `project_stage` |
+| `help_needed` | boolean |
+| `help_summary` | text nullable |
+| `demo_ready` | boolean |
+| `shipped` | boolean |
+| `created_at` / `updated_at` | timestamptz |
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | uuid PK | |
-| `event_id` | uuid FK → events | required |
-| `profile_id` | uuid FK → profiles | required for v1 writes |
-| `display_name` | text | Denormalized for board speed; max 60 |
-| `title` | text | Project name; max 80 |
-| `pitch` | text | One line; max 160 |
-| `status` | board_status | default `building` |
-| `needs_help_note` | text nullable | max 200 |
-| `github_url` | text nullable | https GitHub repo or profile |
-| `demo_url` | text nullable | https only |
-| `demo_ready_at` | timestamptz nullable | set when → `demo_ready` |
-| `shipped_at` | timestamptz nullable | set when → `shipped` |
-| `archived_at` | timestamptz nullable | organizer hide from board |
-| `updated_at` | timestamptz | trigger on update |
+**Stages:** `idea`, `building`, `needs_help`, `polishing`, `demo_ready`, `shipped`
 
-**Unique:** `(event_id, profile_id)` — one board row per person per night.
+### `help_requests`
 
-### `mentor_slots`
+| Column | Type |
+|--------|------|
+| `id` | uuid PK |
+| `project_id` | uuid → projects |
+| `title` | text |
+| `description` | text |
+| `status` | `open` \| `claimed` \| `resolved` |
+| `claimed_by` | uuid → profiles nullable |
+| `created_at` / `updated_at` | timestamptz |
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | uuid PK | |
-| `event_id` | uuid FK | |
-| `profile_id` | uuid FK → profiles | role must be `mentor` or `organizer` |
-| `display_name` | text | denormalized |
-| `is_available` | boolean | default false |
-| `updated_at` | timestamptz | |
+### `activity_events`
 
-**Unique:** `(event_id, profile_id)`
+Append-only feed: `message`, `project_id`, `actor_profile_id`, `event_type`, `created_at`.
 
-Defer `expertise[]` to v1.1.
+## RLS summary
 
-## Indexes
+| Table | Public read | Writes |
+|-------|-------------|--------|
+| profiles | ✓ | Own row; organizer manages roles |
+| projects | ✓ | Owner insert/update; organizer all |
+| help_requests | ✓ | Owner insert; mentor claim open; organizer all |
+| activity_events | ✓ | Authenticated insert (actor = self) |
 
-```sql
-CREATE INDEX entries_event_status_idx ON entries (event_id, status) WHERE archived_at IS NULL;
-CREATE INDEX entries_shipped_idx ON entries (event_id, shipped_at DESC) WHERE status = 'shipped';
-CREATE INDEX mentor_slots_event_avail_idx ON mentor_slots (event_id, is_available);
-```
+**Visitor** accounts cannot create projects.
 
-## RLS (implement in migration)
+## Realtime
 
-| Table | SELECT | INSERT | UPDATE | DELETE |
-|-------|--------|--------|--------|--------|
-| `events` | `is_live = true` | organizer | organizer | — |
-| `profiles` | own row + public `display_name`,`role` for mentors | own (trigger) | own | — |
-| `entries` | live event, not archived | auth builder, own `profile_id` | own row or organizer | — |
-| `mentor_slots` | live event | mentor/organizer own | own or organizer | — |
+`profiles`, `projects`, `help_requests`, `activity_events`
 
-Helper SQL function recommended:
+## First organizer (run in SQL Editor)
 
-```sql
--- is_organizer(), is_mentor(), user_profile_id() in migration
-```
-
-**v1: no anon INSERT** on `entries` — demo-safe writes require sign-in.
-
-## Realtime (one channel)
-
-Subscribe to postgres changes on `entries` and `mentor_slots` filtered by `event_id=eq.<uuid>`.
-
-Do not create separate help/board channels unless measured need.
-
-**Fallback:** client refetch every 20s if subscription errors (venue WiFi).
-
-## Seed (required for dev + demo)
+After you sign up once in the app:
 
 ```sql
-INSERT INTO events (slug, name, is_live, starts_at)
-VALUES ('accra-2026-05', 'Cursor Build Night Accra', true, now());
+UPDATE public.profiles
+SET role = 'organizer'
+WHERE id = '<your-auth-user-uuid>';
 ```
 
-## TypeScript (`src/lib/board-status.ts`)
+## App env
 
-```ts
-export const BOARD_STATUS = {
-  building: { label: "Building", column: "building" },
-  needs_help: { label: "Needs help", column: "help" },
-  demo_ready: { label: "Demo ready", column: "demo" },
-  shipped: { label: "Shipped", column: "shipped" },
-} as const;
+```
+NEXT_PUBLIC_SUPABASE_URL=https://gbcfodjjmzvrfsmfksal.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<from Dashboard → Settings → API>
 ```
 
-## Explicitly not in v1
+## Signup metadata
 
-- `shipped_log` table
-- `builders` + `projects` split
-- Guest/anonymous check-in
-- Multi-event admin UI
+```json
+{ "full_name": "Ada Mensah", "role": "builder" }
+```
+
+## App field mapping
+
+| UI (`src/lib/types`) | Database |
+|----------------------|----------|
+| `Project.title` | `projects.project_name` |
+| `Project.pitch` | `projects.description` |
+| `Project.builderName` | `profiles.full_name` (owner join) |
+| `Project.githubUrl` | Mock/local only — no column in v1 schema |
+| `HelpRequest` rows | `help_requests` table (not derived from `projects` alone) |

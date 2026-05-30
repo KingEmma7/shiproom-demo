@@ -21,9 +21,12 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
     markShipped,
     editProject,
     mentors,
+    canEditProjectFor,
+    mode,
   } = useShipRoom();
 
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [helpNote, setHelpNote] = useState(project.helpNote ?? "");
   const [builderName, setBuilderName] = useState(project.builderName);
   const [title, setTitle] = useState(project.title);
@@ -40,14 +43,28 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
           : "";
 
   const availableMentor = mentors.find((m) => m.isAvailable);
+  const canEditProject = canEditProjectFor(project);
 
-  function saveEdit() {
-    editProject(project.id, {
-      builderName,
-      title,
-      pitch,
-      githubUrl: githubUrl || undefined,
-    });
+  async function runAction(fn: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await fn();
+    } catch {
+      // error shown via store banner
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveEdit() {
+    await runAction(() =>
+      editProject(project.id, {
+        builderName,
+        title,
+        pitch,
+        githubUrl: githubUrl || undefined,
+      })
+    );
     setEditing(false);
   }
 
@@ -61,22 +78,26 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
           title={title}
           pitch={pitch}
           githubUrl={githubUrl}
+          showBuilderName={mode === "mock"}
           onBuilderNameChange={setBuilderName}
           onTitleChange={setTitle}
           onPitchChange={setPitch}
           onGithubUrlChange={setGithubUrl}
+          disabled={busy}
         />
         <div className="mt-3 flex gap-2">
           <button
             type="button"
-            onClick={saveEdit}
-            className="min-h-11 rounded-md bg-[var(--ink)] px-4 text-sm font-medium text-[var(--surface)]"
+            onClick={() => void saveEdit()}
+            disabled={busy || !canEditProject}
+            className="min-h-11 rounded-md bg-[var(--ink)] px-4 text-sm font-medium text-[var(--surface)] disabled:opacity-50"
           >
             Save
           </button>
           <button
             type="button"
             onClick={() => setEditing(false)}
+            disabled={busy}
             className="min-h-11 rounded-md border border-[var(--border)] px-4 text-sm text-[var(--ink)]"
           >
             Cancel
@@ -133,14 +154,23 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
 
       {!compact && project.stage !== "shipped" && (
         <div className="mt-4 space-y-3 border-t border-[var(--border)] pt-4">
+          {!canEditProject && mode === "supabase" && (
+            <p className="text-xs text-[var(--ink-muted)]">
+              Sign in as the project owner to update this card.
+            </p>
+          )}
+
           <label className="block text-xs font-medium text-[var(--ink-muted)]">
             Stage
             <select
               value={project.stage}
               onChange={(e) =>
-                setStage(project.id, e.target.value as ProjectStage)
+                void runAction(() =>
+                  setStage(project.id, e.target.value as ProjectStage)
+                )
               }
-              className="mt-1 w-full min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+              disabled={!canEditProject || busy}
+              className="mt-1 w-full min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] disabled:opacity-50"
             >
               {STAGE_ORDER.map((s) => (
                 <option key={s} value={s}>
@@ -154,7 +184,8 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="min-h-11 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--ink)]"
+              disabled={!canEditProject || busy}
+              className="min-h-11 rounded-md border border-[var(--border)] px-3 text-sm text-[var(--ink)] disabled:opacity-50"
             >
               Edit
             </button>
@@ -163,19 +194,24 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
                 type="button"
                 onClick={() => {
                   const note = helpNote.trim();
-                  requestHelp(project.id, note || undefined);
+                  void runAction(() =>
+                    requestHelp(project.id, note || undefined)
+                  );
                 }}
-                className="min-h-11 rounded-md border border-[var(--red)] bg-[var(--red-soft)] px-3 text-sm font-medium text-[var(--red)]"
+                disabled={!canEditProject || busy}
+                className="min-h-11 rounded-md border border-[var(--red)] bg-[var(--red-soft)] px-3 text-sm font-medium text-[var(--red)] disabled:opacity-50"
               >
                 Request help
               </button>
             )}
-            {project.helpRequested && !project.helpClaimedBy && (
+            {project.helpRequested && !project.helpClaimedBy && mode === "mock" && (
               <button
                 type="button"
-                disabled={!availableMentor}
+                disabled={!canEditProject || busy || !availableMentor}
                 onClick={() =>
-                  claimHelp(project.id, availableMentor?.name ?? "Mentor")
+                  void runAction(() =>
+                    claimHelp(project.id, availableMentor?.name ?? "Mentor")
+                  )
                 }
                 className="min-h-11 rounded-md bg-[var(--green)] px-3 text-sm font-medium text-white disabled:opacity-50"
               >
@@ -185,16 +221,18 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
             {project.stage !== "demo_ready" && (
               <button
                 type="button"
-                onClick={() => markDemoReady(project.id)}
-                className="min-h-11 rounded-md border border-[var(--gold)] px-3 text-sm font-medium text-[var(--ink)]"
+                onClick={() => void runAction(() => markDemoReady(project.id))}
+                disabled={!canEditProject || busy}
+                className="min-h-11 rounded-md border border-[var(--gold)] px-3 text-sm font-medium text-[var(--ink)] disabled:opacity-50"
               >
                 Ready to demo
               </button>
             )}
             <button
               type="button"
-              onClick={() => markShipped(project.id)}
-              className="min-h-11 rounded-md bg-[var(--ink)] px-3 text-sm font-medium text-[var(--surface)]"
+              onClick={() => void runAction(() => markShipped(project.id))}
+              disabled={!canEditProject || busy}
+              className="min-h-11 rounded-md bg-[var(--ink)] px-3 text-sm font-medium text-[var(--surface)] disabled:opacity-50"
             >
               Mark shipped
             </button>
@@ -206,7 +244,8 @@ export function ProjectCard({ project, compact }: ProjectCardProps) {
               placeholder="Optional note if requesting help…"
               value={helpNote}
               onChange={(e) => setHelpNote(e.target.value)}
-              className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm"
+              disabled={!canEditProject || busy}
+              className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm disabled:opacity-50"
             />
           )}
         </div>
@@ -220,46 +259,56 @@ function EditFields({
   title,
   pitch,
   githubUrl,
+  showBuilderName,
   onBuilderNameChange,
   onTitleChange,
   onPitchChange,
   onGithubUrlChange,
+  disabled,
 }: {
   builderName: string;
   title: string;
   pitch: string;
   githubUrl: string;
+  showBuilderName: boolean;
   onBuilderNameChange: (v: string) => void;
   onTitleChange: (v: string) => void;
   onPitchChange: (v: string) => void;
   onGithubUrlChange: (v: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="space-y-2">
-      <input
-        value={builderName}
-        onChange={(e) => onBuilderNameChange(e.target.value)}
-        placeholder="Your name"
-        className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm"
-      />
+      {showBuilderName && (
+        <input
+          value={builderName}
+          onChange={(e) => onBuilderNameChange(e.target.value)}
+          placeholder="Your name"
+          disabled={disabled}
+          className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm disabled:opacity-50"
+        />
+      )}
       <input
         value={title}
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder="Project title"
-        className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm"
+        disabled={disabled}
+        className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm disabled:opacity-50"
       />
       <textarea
         value={pitch}
         onChange={(e) => onPitchChange(e.target.value)}
         placeholder="One-line pitch"
         rows={2}
-        className="w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm"
+        disabled={disabled}
+        className="w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50"
       />
       <input
         value={githubUrl}
         onChange={(e) => onGithubUrlChange(e.target.value)}
         placeholder="https://github.com/…"
-        className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm"
+        disabled={disabled}
+        className="w-full min-h-11 rounded-md border border-[var(--border)] px-3 text-sm disabled:opacity-50"
       />
     </div>
   );

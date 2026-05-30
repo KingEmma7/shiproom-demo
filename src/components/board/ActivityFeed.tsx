@@ -10,6 +10,7 @@ const KIND_LABEL: Record<ActivityKind, string> = {
   stage_changed: "Stage",
   help_requested: "Help",
   help_claimed: "Claimed",
+  help_resolved: "Resolved",
   demo_ready: "Demo",
   shipped: "Shipped",
 };

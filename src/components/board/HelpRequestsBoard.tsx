@@ -1,7 +1,7 @@
 "use client";
 
 import { useShipRoom } from "@/lib/shiproom-store";
-import { ProjectCard } from "./ProjectCard";
+import { HelpRequestCard } from "./HelpRequestCard";
 
 export function HelpRequestsBoard() {
   const { helpQueue } = useShipRoom();
@@ -28,9 +28,9 @@ export function HelpRequestsBoard() {
         </p>
       ) : (
         <ul className="mt-4 space-y-4">
-          {helpQueue.map((project) => (
-            <li key={project.id}>
-              <ProjectCard project={project} />
+          {helpQueue.map((request) => (
+            <li key={request.id}>
+              <HelpRequestCard request={request} />
             </li>
           ))}
         </ul>
