@@ -1,0 +1,55 @@
+---
+description: ShipRoom Accra debugging — reproduce, isolate, fix regressions on the live board
+alwaysApply: false
+---
+
+# Debugging — ShipRoom Accra
+
+## Mindset
+
+The board runs **during a live event**. Fixes must be fast, safe, and verifiable. Prefer rollback over heroic refactors mid-night.
+
+## Reproduce first
+
+1. **Role** — visitor vs builder vs mentor vs organizer.
+2. **Event scope** — correct `event_id` / slug?
+3. **Realtime vs SSR** — stale UI often means subscription not invalidation; hard refresh isolates cache.
+4. **RLS** — “empty board” or silent failures often are policy denies (check Supabase logs).
+
+## Common failure modes
+
+| Symptom | Likely cause |
+|---------|----------------|
+| Builder can’t check in | RLS INSERT; missing profile; wrong event |
+| Help flag not visible | Realtime filter; client not subscribed; status enum mismatch |
+| Mentor strip empty | mentor_slots not seeded; SELECT policy |
+| Demo ready not updating | optimistic UI failed; enum not in CHECK constraint |
+| Shipped duplicate | missing unique constraint on project_id + event_id |
+| Works locally, fails prod | env vars; Vercel region; Supabase URL keys |
+
+## Tools (in order)
+
+1. Browser devtools → Network (Supabase REST), Console (subscription errors).
+2. `npm run dev` local with `.env.local` mirroring preview vars names.
+3. Supabase Dashboard → Logs, Table Editor, RLS policies.
+4. Vercel → Deployment logs, function logs if using route handlers.
+
+## Process
+
+1. Capture exact steps + expected vs actual.
+2. Add minimal repro (seed script or SQL insert) if repeatable.
+3. Fix root cause — not blanket `try/catch` swallowing.
+4. Verify with **verifier agent** checklist (`/.cursor/agents/verifier.md`).
+5. Log non-obvious fixes in `docs/decision-log.md` or `docs/repo-memory.md`.
+
+## During Build Night
+
+- **P0** — board unreadable, auth broken, data leak → fix immediately, notify organizer.
+- **P1** — help queue wrong, demo column stuck → fix within same session.
+- **P2** — cosmetic, copy → batch after event unless organizer asks.
+
+## Do not
+
+- Disable RLS “temporarily” in production.
+- Push schema migrations without organizer awareness during live event.
+- Use `prompts/debug-regression.md` steps only after attempting systematic isolation above.

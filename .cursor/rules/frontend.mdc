@@ -1,0 +1,65 @@
+---
+description: ShipRoom Accra frontend — Next.js App Router, components, and in-room UX patterns
+globs: src/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+# Frontend Rules — ShipRoom Accra
+
+## Next.js 16
+
+This project is **not** stock Next.js from training data. Before routing, caching, or data APIs:
+
+- Read relevant guides under `node_modules/next/dist/docs/`
+- Heed deprecation notices in the codebase
+
+Prefer **Server Components** for read-heavy board views; use **Client Components** only for:
+
+- live subscriptions (Supabase Realtime)
+- interactive filters / search
+- forms (check-in, status updates, help toggle)
+
+## App structure (target)
+
+```
+src/
+  app/           # routes, layouts, loading/error UI
+  components/    # UI primitives + board-specific blocks
+  lib/           # supabase clients, types, utils
+  hooks/         # client hooks (realtime, presence)
+```
+
+Name by **domain**, not by atom size: `EntryCard`, `HelpColumn`, `MentorStrip`, `DemoReadyColumn`, `ShippedList` — not `CardV2`.
+
+## Board UX principles
+
+1. **Glanceable** — status readable from ~2m on a projector or phone in bright room light.
+2. **Low friction check-in** — builders update status in &lt;30s; minimize required fields at door.
+3. **Help is visible** — “needs help” must never be buried in a modal-only flow.
+4. **Demo flow** — “ready to demo” is a first-class state with clear visual weight.
+5. **Shipped celebrates quietly** — muted gold accent, not confetti spam.
+
+## Components
+
+- Compose from `docs/ui-system.md` tokens; do not invent one-off hex colors in components.
+- Use semantic HTML and accessible labels (`aria-live` for realtime help queue changes).
+- Loading: skeleton rows matching board layout — not spinners alone on empty pages.
+- Empty states: short copy for organizers (“No builders checked in yet”) vs visitors (“Board opens at…”).
+
+## Data fetching
+
+- Server: initial board snapshot via Supabase server client where possible.
+- Client: subscribe to deltas for `needs_help`, `mentor_available`, `demo_ready`, `shipped_at`.
+- Revalidate or invalidate intentionally — document pattern in `docs/architecture.md` when introduced.
+
+## Forms
+
+- Server Actions or route handlers — pick one pattern per feature and stay consistent.
+- Validate with Zod (when added) shared between client and server.
+- Optimistic UI only for low-risk toggles (e.g. “available for mentoring”); confirm errors for help requests.
+
+## Do not
+
+- Add `framer-motion` or heavy animation libraries without decision-log entry.
+- Embed third-party analytics scripts in v1.
+- Use default create-next-app marketing layout as the product shell.

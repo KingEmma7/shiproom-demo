@@ -1,0 +1,67 @@
+---
+description: ShipRoom Accra deployment — Vercel preview/prod, env vars, and event-night safety
+globs: vercel.json,next.config.ts,.github/**/*
+alwaysApply: false
+---
+
+# Deployment — ShipRoom Accra
+
+## Hosting
+
+**Vercel** is production. One Vercel project per repo; preview deployments per branch/PR.
+
+## Environments
+
+| Env | Purpose |
+|-----|---------|
+| Local | `npm run dev` + Supabase local or dev project |
+| Preview | PR QA; separate Supabase branch/project if available |
+| Production | Live Build Night URL |
+
+Never point production at experimental Supabase projects without organizer sign-off.
+
+## Required env vars (names only in repo)
+
+Document in `docs/deployment.md`:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server only — Route Handlers / Server Actions if ever needed)
+
+## Pre-deploy checklist
+
+Use `.cursor/skills/deployment-check/SKILL.md` before merging to main on event week.
+
+Minimum:
+
+- [ ] `npm run build` passes
+- [ ] `npm run lint` passes
+- [ ] No secrets in git
+- [ ] Supabase migrations applied to target project
+- [ ] RLS enabled on all public tables
+- [ ] Smoke: load board, check-in flow, help toggle, mentor strip
+
+## Event-night deploy policy
+
+1. **Freeze** schema after doors open unless P0.
+2. Deploy from `main` only during event (organizer decision).
+3. Prefer **instant rollback** on Vercel over hotfix migrations mid-demo block.
+4. Announce breaking changes in organizer channel before deploy.
+
+## Next.js on Vercel
+
+- Use default Next.js 16 Vercel integration.
+- Document any `next.config.ts` redirects (e.g. `/` → `/board/accra-2026`).
+- Edge vs Node: default Node for Supabase server client unless measured need.
+
+## Monitoring (v1 light)
+
+- Vercel Analytics optional — not required night-of.
+- Supabase log drain optional post-event.
+
+## Rollback
+
+1. Vercel → Promote previous deployment.
+2. If migration was applied, run down migration or restore from backup — **organizer + data-modeler agent**.
+
+Follow `prompts/deploy-production.md` for step-by-step agent workflow.

@@ -1,0 +1,31 @@
+---
+description: ShipRoom Accra visuals — Ghana-minimal; explicit ban on neon/cyberpunk AI UI
+globs: src/**/*.{tsx,css}
+alwaysApply: false
+---
+
+# Visual Design — ShipRoom Accra
+
+## Intent
+
+Calm **ops board** for a physical room — readable on projector and phone.
+
+## Tokens only
+
+From `docs/ui-system.md`: `--surface`, `--ink`, `--gold`, `--green`, `--red`.
+
+## Banned (auto-fail review)
+
+Neon on black, purple gradients, glassmorphism stacks, cyber grids, AI mascots, `from-violet-*` Tailwind gradients, dark+glow theme.
+
+Full list: `docs/ui-system.md` → **Banned aesthetics**.
+
+## Board
+
+Columns: Building | Needs help | Demo ready | Shipped.
+
+`needs_help` = red border **+ text label**. Mentors in strip with green availability dot.
+
+## Projector
+
+≥16px body; no color-only status; test at 1080p once before event.

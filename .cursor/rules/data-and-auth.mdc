@@ -1,0 +1,42 @@
+---
+description: ShipRoom Accra Supabase — 5-table schema, RLS, auth, realtime
+globs: supabase/**/*.sql,src/lib/supabase/**/*.ts
+alwaysApply: false
+---
+
+# Data & Auth — ShipRoom Accra
+
+## Schema (v1)
+
+`events` → `profiles` → `entries` (board row) + `mentor_slots`
+
+See `docs/data-model.md`. **No** `builders`/`projects`/`shipped_log`.
+
+## Roles
+
+- **Visitor:** anonymous SELECT only
+- **builder | mentor | organizer:** on `profiles.role` (not “visitor” in DB)
+
+## RLS
+
+- Public read: live `event_id`, `archived_at IS NULL`
+- Writes: `auth.uid() = entries.profile_id` (or organizer)
+- Mentors: own `mentor_slots` row only
+
+## Realtime
+
+One subscription per table filtered by `event_id`. Polling fallback 20s on error.
+
+## Auth
+
+Magic link preferred. Profile trigger on signup. Pre-seed organizers before event.
+
+`BOARD_READ_ONLY=true` → no mutations (demo mode).
+
+## Forbidden
+
+- Service role in client or Server Actions for v1
+- Anonymous INSERT on `entries`
+- Queries without `event_id` filter
+
+Use `prompts/supabase-schema-v1.md` for schema work.

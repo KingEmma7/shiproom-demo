@@ -1,0 +1,43 @@
+---
+description: ShipRoom Accra core — live build board for Cursor Build Night Accra
+alwaysApply: true
+---
+
+# ShipRoom Accra — Core
+
+## Product (one screen)
+
+Live board for **Cursor Build Night Accra** (Cursor Ghana Community):
+
+**Building · Needs help · Demo ready · Shipped** + **mentor strip**.
+
+Not a hackathon landing page, CRM, or neon “AI command center.”
+
+## Constants
+
+- Event slug: `accra-2026-05` (`NEXT_PUBLIC_EVENT_SLUG`)
+- Docs: `docs/product-doc.md`, `docs/data-model.md`, `docs/ui-system.md`
+- Live night: `docs/live-demo.md`
+- Final prompts: `prompts/build-v1.md`, `prompts/supabase-schema-v1.md`, `prompts/deploy-production.md`
+
+## Stack
+
+Next.js **16** (read `node_modules/next/dist/docs/`), TypeScript, Tailwind v4, Supabase, Vercel.
+
+## Discipline
+
+1. Smallest slice per PR — one room-visible outcome.
+2. **5-table schema** — do not add tables without updating `data-model.md` + decision log.
+3. Writes require auth; use `BOARD_READ_ONLY` for projector demos.
+4. No `service_role` in `src/`.
+5. Banned UI: see `visual-design.mdc` + `docs/ui-system.md` banned table.
+
+## Implementation order
+
+1. Supabase schema (`prompts/supabase-schema-v1.md`)
+2. App v1 (`prompts/build-v1.md`)
+3. Deploy (`prompts/deploy-production.md`)
+
+Skills: `implementation-loop`, `supabase-integration`, `deployment-check`.
+
+Update `docs/repo-memory.md` after each milestone.
